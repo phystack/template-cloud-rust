@@ -1,5 +1,8 @@
 # Cloud App (Rust)
 
+[![CI](https://github.com/phystack/template-cloud-rust/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/phystack/template-cloud-rust/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A Phystack cloud app written in Rust — a server-side service that receives
 operator-configured settings and emits analytics events back to PhyHub.
 
