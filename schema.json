@@ -10,7 +10,7 @@
       "title": "Event names",
       "items": { "type": "string", "minLength": 1 },
       "minItems": 1,
-      "default": ["page_view", "click"]
+      "default": ["PAGE_VIEW", "CLICK_EVENT"]
     },
     "frequencyMs": {
       "type": "integer",

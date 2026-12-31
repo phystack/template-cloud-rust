@@ -1,21 +1,26 @@
 # template-cloud-rust
 
 Starter template for PhyStack **CLOUD** apps in Rust — a server-side service
-that receives operator-configured settings and emits analytics events back
-to PhyHub. Scaffolded by the PhyStack CLI
-(`phy app init --type cloud --lang rust`) or usable directly.
+that connects to PhyHub via [`phystack-hub-client`](https://crates.io/crates/phystack-hub-client),
+receives operator-configured settings through Cloud twin desired properties,
+and emits analytics events back via `SignalsService`. Scaffolded by the
+PhyStack CLI (`phy app init --type cloud --lang rust`) or usable directly.
 
-There is no `@phystack/hub-cloud-app` Rust crate. This template makes raw
-HTTPS calls to PhyHub's `/v1/cloud-app/events` and `/v1/cloud-app/settings`
-using `reqwest` + `tokio`. The contract is the same as the TypeScript SDK —
-just hand-rolled in ~150 lines.
+## Connection model
+
+`PhyHubClient::connect(PhyHubClientParams::CloudApp(...))` exchanges your
+`PHYSTACK_APP_REGISTRATION_ID` and `PHYSTACK_APP_SECRET` for a short-lived JWT,
+opens a Socket.IO v4 session to PhyHub, and refreshes the JWT automatically.
+Active installations arrive via `client.get_cloud_twins()`, with live changes
+streamed over `client.on_cloud_twin_created()`, `client.on_cloud_twin_updated()`,
+and `client.on_cloud_twin_deleted()`.
 
 ## Setup
 
 ```bash
 phy app create my-cloud-app --type cloud   # register (once) — prints one-time credentials
 cp .env.example .env
-# fill in APP_ID, APP_SECRET (from the output above), and PHYHUB_URL
+# fill in PHYSTACK_APP_REGISTRATION_ID, PHYSTACK_APP_SECRET, PHYSTACK_CORE_API_URL, PHYSTACK_PHYHUB_URL
 cargo build
 cargo run
 ```
@@ -23,30 +28,28 @@ cargo run
 ## Build & publish
 
 ```bash
-bun run pub   # cargo build + stage schemas + submit + publish
+bun run pub   # stage schemas + cargo build --release + submit + publish
 ```
 
-`pub` runs `bun run build && phy app build create $npm_package_name --dir .
---publish`; `bun run schema` stages `schema.json`, `meta-schema.json`,
-`analytics-schema.json` and `manifest.json` into `build/`. Publishing ships
-the schemas so the Console can render settings — the process itself is
-hosted by you.
+`pub` runs `bun run build && phy app build create $npm_package_name --dir . --publish`;
+`bun run schema` stages `schema.json`, `meta-schema.json`, `analytics-schema.json`,
+and `manifest.json` into `build/`. Publishing ships the schemas so the Console
+can render settings — the process itself is hosted by you.
 
 ## What's in here
 
 | File | Purpose |
 |------|---------|
-| `src/main.rs` | Entrypoint — wires settings polling + event emission |
-| `Cargo.toml` | Rust deps (tokio, reqwest, serde, chrono, tracing) |
+| `src/main.rs` | Entrypoint — `phystack-hub-client` Cloud App connection, twin lifecycle, `SignalsService` |
+| `Cargo.toml` | Rust deps (`phystack-hub-client`, `tokio`, `serde`, `tracing`, `anyhow`) |
 | `schema.json` | Operator-editable settings schema |
-| `meta-schema.json` | UI hints |
+| `meta-schema.json` | Console UI hints |
 | `analytics-schema.json` | Event types this app emits |
 | `manifest.json` | App kind and runtime metadata |
 | `package.json` | PhyStack registration metadata (no Node deps) |
 
 ## Resilience contract
 
-Persist settings to your own store on **every** version bump (the
-`fetch_settings` call returns `Ok(true)` when settings move forward) and
-operate from your own store at runtime. The HTTP contract delivers events;
-it does not own settings state.
+Persist each twin's settings to your own store on **every** twin update
+(`on_cloud_twin_updated`) and operate from your own store at runtime. PhyHub
+delivers lifecycle updates; it does not own your application state.
